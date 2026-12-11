@@ -8,6 +8,7 @@ interface ExplorerIntroProps {
   isModelReady: boolean
   onExplore: (query: string) => void
   onClose: () => void
+  marine?: boolean
 }
 
 const EXAMPLE_QUERIES = ['Docker', '网页三件套', 'AI 画图', '显卡', '后端', '为什么电脑会卡']
@@ -33,8 +34,15 @@ export const ExplorerIntro = ({
   isModelReady,
   onExplore,
   onClose,
+  marine = false,
 }: ExplorerIntroProps) => {
   const progressPercent = totalNodes === 0 ? 0 : Math.round((totalUnlocked / totalNodes) * 100)
+  const examples = marine ? ['船体结构', 'BOM', '分段建造', 'CAE', 'MES', '船模阻力'] : EXAMPLE_QUERIES
+  const paths = marine ? [
+    { title: '船体结构', path: '肋位 → 船体曲面 → 板件建模' },
+    { title: '分段建造', path: '物料齐套 → 工序报工 → 检验' },
+    { title: '工业软件', path: 'CAD → PLM → MES' },
+  ] : LEARNING_PATHS
 
   return (
     <div className="pointer-events-none absolute inset-x-6 top-20 z-20 flex justify-center">
@@ -55,17 +63,17 @@ export const ExplorerIntro = ({
           <div className="border-b border-[#E5E7EB] p-5 md:border-b-0 md:border-r">
             <div className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.08em] text-[#64748B]">
               <Compass className="h-4 w-4 text-[#0F766E]" />
-              Computer World Frame
+              {marine ? 'MarineFrame' : 'Computer World Frame'}
             </div>
             <h1 className="max-w-2xl text-2xl font-semibold leading-tight text-[#111827]">
-              从一个听过的词开始，定位它在计算机世界里的位置。
+              {marine ? '从一个听过的词开始，探索船舶知识与工业软件。' : '从一个听过的词开始，定位它在计算机世界里的位置。'}
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[#64748B]">
               输入模糊词、中文描述或英文术语，地图会把它连接到对应领域、相邻概念和下一步探索方向。
             </p>
 
             <div className="mt-4 flex flex-wrap gap-2">
-              {EXAMPLE_QUERIES.map((query) => (
+              {examples.map((query) => (
                 <Button
                   key={query}
                   type="button"
@@ -107,7 +115,7 @@ export const ExplorerIntro = ({
                 推荐路径
               </div>
               <div className="space-y-2">
-                {LEARNING_PATHS.map((item) => (
+                {paths.map((item) => (
                   <button
                     key={item.title}
                     type="button"

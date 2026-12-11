@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { scryptSync } from 'node:crypto'
+import { test } from 'node:test'
+import { createMarineApp } from './app.mjs'
+
+test('two accounts can share a map, contribute to a node and revoke access', async (t) => {
+  const { app, db } = createMarineApp(':memory:')
+  const server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve))
+    db.close()
+  })
+  const base = `http://127.0.0.1:${server.address().port}/api`
+  const call = (path, { method = 'GET', body, cookie } = {}) =>
+    fetch(base + path, {
+      method,
+      headers: { ...(body && { 'Content-Type': 'application/json' }), ...(cookie && { Cookie: cookie }) },
+      body: body && JSON.stringify(body),
+    })
+  const register = async (username) => {
+    const response = await call('/users', { method: 'POST', body: { username, password: 'demo-password-123' } })
+    assert.equal(response.status, 201)
+    return response.headers.get('set-cookie').split(';')[0]
+  }
+  const a = await register('学员甲')
+  const b = await register('学员乙')
+  db.prepare('INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, ?, ?)')
+    .run('test-admin', '测试管理员', 'test-salt:' + scryptSync('111', 'test-salt', 64).toString('hex'), 'admin')
+  const adminLogin = await call('/sessions', { method: 'POST', body: { username: '测试管理员', password: '111' } })
+  assert.equal(adminLogin.status, 200)
+  assert.equal((await adminLogin.json()).role, 'admin')
+  const admin = adminLogin.headers.get('set-cookie').split(';')[0]
+  const sample = { version: 1, title: '分段建造练习', nodes: [{ id: 'bom', title: '物料清单' }] }
+  const upload = (body) => call('/maps', { method: 'POST', cookie: a, body })
+  assert.equal((await upload({ ...sample, nodes: [...sample.nodes, sample.nodes[0]] })).status, 400)
+  assert.equal((await upload({ ...sample, nodes: [{ ...sample.nodes[0], parentId: 'missing' }] })).status, 400)
+  assert.deepEqual(await (await call('/maps?scope=mine', { cookie: a })).json(), [])
+  const created = await upload(sample)
+  assert.equal(created.status, 201)
+  const map = await created.json()
+  const path = '/maps/' + map.id
+  const searchable = async () => (await (await call('/maps/search-catalog')).json()).some(({ id }) => id === map.id)
+  assert.equal(await searchable(), false)
+  const notes = path + '/nodes/bom/contributions'
+  const setVisibility = (cookie, visibility) =>
+    call(path + '/visibility', { method: 'PATCH', cookie, body: { visibility } })
+  assert.equal((await call(path, { cookie: a })).status, 200)
+  assert.equal((await call(path, { cookie: b })).status, 404)
+  assert.equal((await call('/maps?scope=all')).status, 401)
+  assert.equal((await call('/maps?scope=all', { cookie: b })).status, 403)
+  const all = await call('/maps?scope=all', { cookie: admin })
+  assert.equal(all.status, 200)
+  const allMaps = await all.json()
+  assert.ok(allMaps.some((entry) => entry.id === map.id && entry.visibility === 'private' && entry.author === '学员甲'))
+  assert.ok(allMaps.some((entry) => entry.id === 'shipbuilding'))
+  const privateMap = await call(path, { cookie: admin })
+  assert.equal(privateMap.status, 200)
+  assert.equal((await privateMap.json()).nodes[0].id, 'bom')
+  assert.equal((await call(notes, { cookie: admin })).status, 200)
+  assert.equal((await call(notes, { method: 'POST', cookie: admin, body: { body: '只读检查' } })).status, 403)
+  assert.equal((await setVisibility(admin, 'public')).status, 403)
+  assert.equal((await setVisibility(b, 'public')).status, 404)
+  assert.equal((await setVisibility(a, 'public')).status, 200)
+  assert.equal(await searchable(), true)
+  const publicMaps = await (await call('/maps')).json()
+  assert.equal(publicMaps.find(({ id }) => id === map.id).author, '学员甲')
+  assert.equal(publicMaps.find(({ id }) => id === 'ship-knowledge').author, 'MarineFrame')
+  const publicMap = await call(path, { cookie: b })
+  assert.equal(publicMap.status, 200)
+  assert.equal((await publicMap.json()).author, '学员甲')
+  const post = (body) => call(notes, { method: 'POST', cookie: b, body })
+  assert.equal((await post({ url: 'ftp://example.com' })).status, 400)
+  const posted = await post({ body: 'EBOM 面向设计，MBOM 面向制造。' })
+  assert.equal(posted.status, 201)
+  const note = await posted.json()
+  assert.equal((await call('/contributions/' + note.id, { method: 'DELETE', cookie: a })).status, 403)
+  assert.equal((await setVisibility(a, 'private')).status, 200)
+  assert.equal((await call(path, { cookie: b })).status, 404)
+  assert.equal((await call(notes, { cookie: b })).status, 404)
+  assert.ok(!(await (await call('/maps')).json()).some(({ id }) => id === map.id))
+  assert.equal((await setVisibility(a, 'public')).status, 200)
+  assert.equal((await (await call(notes, { cookie: b })).json())[0].id, note.id)
+  assert.equal((await call('/contributions/' + note.id, { method: 'DELETE', cookie: b })).status, 204)
+  const moderated = await (await post({ body: '待管理员处理的补充' })).json()
+  const reply = await post({ body: '同一节点下的回复', parentId: moderated.id })
+  assert.equal(reply.status, 201)
+  assert.equal((await reply.json()).parentId, moderated.id)
+  const likePath = '/contributions/' + moderated.id + '/like'
+  for (const liked of [true, true, false]) {
+    const result = await call(likePath, { method: 'PUT', cookie: a, body: { liked } })
+    assert.deepEqual(await result.json(), { likes: Number(liked), liked })
+  }
+  assert.equal((await setVisibility(a, 'private')).status, 200)
+  assert.equal((await call(likePath, { method: 'PUT', cookie: b, body: { liked: true } })).status, 404)
+  assert.equal((await call('/contributions/' + moderated.id, { method: 'DELETE', cookie: admin })).status, 403)
+  assert.equal((await setVisibility(a, 'public')).status, 200)
+  assert.equal((await call('/contributions/' + moderated.id, { method: 'DELETE', cookie: admin })).status, 204)
+  assert.deepEqual(await (await call(notes)).json(), [])
+  const edit = (cookie, body) => call(path, { method: 'PATCH', cookie, body })
+  assert.equal((await edit(b, { title: '无权修改' })).status, 403)
+  assert.equal((await call(path, { method: 'DELETE', cookie: b })).status, 403)
+  const flagged = await (await post({ body: '待下架后清理的评论' })).json()
+  const updated = await edit(admin, { title: '管理员更新的图谱', visibility: 'private' })
+  assert.equal(updated.status, 200)
+  assert.deepEqual(await updated.json(), { title: '管理员更新的图谱', visibility: 'private', takenDown: true })
+  assert.equal(await searchable(), false)
+  assert.equal((await setVisibility(a, 'public')).status, 403)
+  assert.equal((await setVisibility(a, 'private')).status, 200)
+  assert.equal((await setVisibility(a, 'public')).status, 403)
+  assert.equal((await edit(admin, { title: '试图公开私有图谱', visibility: 'public' })).status, 403)
+  const renamePrivate = await edit(admin, { title: '管理员更新的图谱' })
+  assert.equal(renamePrivate.status, 200)
+  assert.deepEqual(await renamePrivate.json(), { title: '管理员更新的图谱', visibility: 'private', takenDown: true })
+  assert.equal((await call(path, { cookie: b })).status, 404)
+  assert.equal((await (await call(path, { cookie: a })).json()).title, '管理员更新的图谱')
+  assert.equal((await call('/contributions/' + flagged.id, { method: 'DELETE', cookie: b })).status, 404)
+  assert.equal((await call('/contributions/' + flagged.id, { method: 'DELETE', cookie: admin })).status, 204)
+  assert.deepEqual(await (await call(notes, { cookie: admin })).json(), [])
+  const release = (cookie) => call(path + '/takedown', { method: 'DELETE', cookie })
+  assert.equal((await release(a)).status, 403)
+  assert.deepEqual(await (await release(admin)).json(), { takenDown: false })
+  assert.equal((await call(path, { cookie: b })).status, 404)
+  assert.equal((await setVisibility(a, 'public')).status, 200)
+  assert.equal((await setVisibility(a, 'private')).status, 200)
+  const remaining = await (await call(notes, { method: 'POST', cookie: a, body: { body: '随地图删除' } })).json()
+  await call(notes, { method: 'POST', cookie: a, body: { body: '随主评论删除', parentId: remaining.id } })
+  await call('/contributions/' + remaining.id + '/like', { method: 'PUT', cookie: a, body: { liked: true } })
+  assert.equal((await call(path, { method: 'DELETE', cookie: admin })).status, 204)
+  assert.equal((await call(path, { cookie: admin })).status, 404)
+  assert.ok(db.prepare('SELECT 1 FROM deleted_maps WHERE id = ?').get(map.id))
+  for (const table of ['nodes', 'edges', 'contributions']) {
+    assert.equal(db.prepare('SELECT count(*) AS count FROM ' + table + ' WHERE map_id = ?').get(map.id).count, 0)
+  }
+  assert.equal(db.prepare('SELECT count(*) AS count FROM contribution_likes WHERE contribution_id = ?').get(remaining.id).count, 0)
+  assert.equal((await call('/maps/ship-knowledge', { method: 'DELETE', cookie: admin })).status, 403)
+  assert.equal((await call('/session', { method: 'DELETE', cookie: b })).status, 204)
+  assert.equal((await call('/maps?scope=mine', { cookie: b })).status, 401)
+  assert.equal((await call('/sessions', { method: 'POST', body: { username: '学员乙', password: 'demo-password-123' } })).status, 200)
+})

@@ -49,12 +49,25 @@ function buildNodeText(node: { title: string; description?: string; tags?: strin
 async function main() {
   const dataDir = path.resolve(__dirname, '..', 'src', 'app', 'data')
   const publicDir = path.resolve(__dirname, '..', 'public')
-  const outputPath = path.join(publicDir, 'embeddings.json')
+  const marine = process.argv.includes('--marine')
+  const outputPath = path.join(publicDir, marine ? 'marine-embeddings.json' : 'embeddings.json')
 
   const mapFiles = ['root', 'fundamentals', 'hardware', 'software', 'programming', 'programmingLanguages', 'ai', 'network']
   const maps: Record<string, { nodes: any[] }> = {}
-  for (const file of mapFiles) {
-    maps[file] = JSON.parse(fs.readFileSync(path.join(dataDir, `${file}.json`), 'utf-8'))
+  if (marine) {
+    const { getNodes, openDatabase } = await import('../server/database.mjs')
+    const db = openDatabase(process.env.MARINEFRAME_DB || path.resolve(__dirname, '../../data/marineframe.sqlite'))
+    try {
+      for (const { id } of db.prepare('SELECT id FROM maps WHERE owner_id IS NULL').all()) {
+        maps[id] = { nodes: getNodes(db, id).map((node) => ({ ...node, id: id + ':' + node.id })) }
+      }
+    } finally {
+      db.close()
+    }
+  } else {
+    for (const file of mapFiles) {
+      maps[file] = JSON.parse(fs.readFileSync(path.join(dataDir, `${file}.json`), 'utf-8'))
+    }
   }
 
   const dataHash = computeNodeDataHash(maps)
@@ -75,6 +88,7 @@ async function main() {
   const modelPath = path.resolve(__dirname, '..', 'public', 'models')
   env.allowLocalModels = true
   env.localModelPath = modelPath
+  env.allowRemoteModels = false
   const pipe = await pipeline('feature-extraction', 'Xenova/multilingual-e5-small')
   console.log('Model loaded.')
 

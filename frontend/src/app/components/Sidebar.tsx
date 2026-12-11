@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Search, Sparkles } from 'lucide-react'
 
 import { getNodeCategoryName, type SearchMatch } from '../types'
@@ -12,6 +12,9 @@ interface SidebarProps {
   recentSearchQuery: string
   onMapChange: (mapId: string) => void
   onSelectRecentMatch: (match: SearchMatch) => void
+  mapControls?: ReactNode
+  mapEntries?: { id: string; name: string; caption?: string }[]
+  mapFooter?: ReactNode
 }
 
 export const Sidebar = ({
@@ -21,10 +24,13 @@ export const Sidebar = ({
   recentSearchQuery,
   onMapChange,
   onSelectRecentMatch,
+  mapControls,
+  mapEntries,
+  mapFooter,
 }: SidebarProps) => {
   const [collapsed, setCollapsed] = useState(false)
 
-  const maps = [
+  const maps = mapEntries ?? [
     { id: 'root', name: '计算机世界框架' },
     { id: 'fundamentals', name: '计算机基础' },
     { id: 'hardware', name: '硬件' },
@@ -88,8 +94,9 @@ export const Sidebar = ({
 
       <Separator />
 
-      <div className="space-y-3 p-4">
+      <div className="max-h-[46%] shrink-0 space-y-3 overflow-y-auto p-4">
         <div className="text-xs font-medium uppercase tracking-[0.08em] text-[#64748B]">World Maps</div>
+        {mapControls}
         <div className="space-y-1">
           {maps.map((map) => (
             <button
@@ -102,6 +109,7 @@ export const Sidebar = ({
               }`}
             >
               {map.name}
+              {'caption' in map && map.caption && <span className="mt-0.5 block text-xs opacity-80">{map.caption}</span>}
             </button>
           ))}
         </div>
@@ -176,6 +184,7 @@ export const Sidebar = ({
           </div>
         )}
       </div>
+      {mapFooter && <div className="border-t border-[#D8DEE8] p-4">{mapFooter}</div>}
     </aside>
   )
 }

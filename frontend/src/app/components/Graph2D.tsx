@@ -77,16 +77,14 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function drawNodeLabel(ctx: CanvasRenderingContext2D, node: StableNodePosition, radius: number) {
+function drawNodeLabel(
+  ctx: CanvasRenderingContext2D,
+  node: StableNodePosition,
+  box: { x: number; y: number; width: number; height: number },
+) {
   const text = node.title;
   const font = isRootNode(node) ? ROOT_LABEL_FONT : LABEL_FONT;
-  ctx.font = font;
-  const metrics = ctx.measureText(text);
-  const paddingX = 7;
-  const labelWidth = Math.ceil(metrics.width + paddingX * 2);
-  const labelHeight = 22;
-  const labelX = node.x - labelWidth / 2;
-  const labelY = node.y + radius + 7;
+  const { x: labelX, y: labelY, width: labelWidth, height: labelHeight } = box;
 
   ctx.save();
   ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
@@ -106,7 +104,7 @@ function drawNodeLabel(ctx: CanvasRenderingContext2D, node: StableNodePosition, 
   ctx.font = font;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, node.x, labelY + labelHeight / 2 + 0.5);
+  ctx.fillText(text, labelX + labelWidth / 2, labelY + labelHeight / 2 + 0.5, labelWidth - 14);
 }
 
 export const Graph2D = ({
@@ -143,9 +141,18 @@ export const Graph2D = ({
       return;
     }
 
+    const { clientWidth, clientHeight } = containerRef.current;
+    const branch = positions.filter((node) => node.id === targetNode.id || node.parentId === targetNode.id);
+    const keepInView = (axis: 'x' | 'y', size: number, before: number, after: number) => {
+      const coordinates = branch.map((node) => node[axis] * scale);
+      const minOffset = before * scale - Math.min(...coordinates);
+      const maxOffset = size - after * scale - Math.max(...coordinates);
+      const centered = size / 2 - targetNode[axis] * scale;
+      return minOffset <= maxOffset ? Math.max(minOffset, Math.min(maxOffset, centered)) : centered;
+    };
     setOffset({
-      x: containerRef.current.clientWidth / 2 - targetNode.x * scale,
-      y: containerRef.current.clientHeight / 2 - targetNode.y * scale,
+      x: keepInView('x', clientWidth, 24, 24),
+      y: keepInView('y', clientHeight, 24, 48),
     });
   }, [positions, selectedNode]);
 
@@ -282,12 +289,36 @@ export const Graph2D = ({
 
       ctx.shadowBlur = 0;
 
-      if (shouldShowNodeLabel({ node, selectedNode, hoveredNode })) {
-        ctx.globalAlpha = isDimmed ? 0.5 : 1;
-        drawNodeLabel(ctx, node, radius);
-      }
-
       ctx.globalAlpha = 1;
+    }
+
+    const labels = visibleNodes.filter((node) =>
+      (!selectedNode && positions.length <= 16) || shouldShowNodeLabel({ node, selectedNode, hoveredNode }),
+    );
+    const priority = (node: StableNodePosition) =>
+      node.id === selectedNode?.id ? 0 : node.id === hoveredNode?.id ? 1 : isRootNode(node) ? 2 : 3;
+    labels.sort((a, b) => priority(a) - priority(b));
+    const placed: { x: number; y: number; width: number; height: number }[] = [];
+    for (const node of labels) {
+      ctx.font = isRootNode(node) ? ROOT_LABEL_FONT : LABEL_FONT;
+      const labelWidth = Math.min(width / scale - 8, Math.ceil(ctx.measureText(node.title).width + 14));
+      if (labelWidth <= 14) continue;
+      const minX = (4 - offset.x) / scale;
+      const maxX = (width - 4 - offset.x) / scale - labelWidth;
+      const radius = node.radius * (hoveredNode?.id === node.id ? 1.15 : 1);
+      if (node.x < minX - radius || node.x > (width - offset.x) / scale + radius) continue;
+      const box = {
+        x: Math.max(minX, Math.min(maxX, node.x - labelWidth / 2)),
+        y: node.y + radius + 7,
+        width: labelWidth,
+        height: 22,
+      };
+      if (placed.some((other) =>
+        box.x < other.x + other.width + 4 && box.x + box.width + 4 > other.x &&
+        box.y < other.y + other.height + 4 && box.y + box.height + 4 > other.y,
+      )) continue;
+      placed.push(box);
+      drawNodeLabel(ctx, node, box);
     }
 
     ctx.restore();

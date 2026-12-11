@@ -1,13 +1,15 @@
 {
-  "name": "@figma/my-make-file",
+  "name": "marineframe",
   "private": true,
   "version": "0.0.1",
   "type": "module",
   "scripts": {
     "test": "vitest",
-    "prebuild": "node scripts/ensure-model-assets.mjs",
+    "test:server": "node --test server/marine.integration.mjs",
+    "seed:demo": "node server/seed-demo.mjs",
     "build": "vite build",
-    "dev": "vite",
+    "dev": "node server/start.mjs --dev",
+    "start": "node server/start.mjs",
     "precompute": "npx tsx scripts/precompute-embeddings.ts"
   },
   "dependencies": {
@@ -50,6 +52,7 @@
     "cmdk": "1.1.1",
     "date-fns": "3.6.0",
     "embla-carousel-react": "8.6.0",
+    "express": "^5.3.0",
     "input-otp": "1.4.2",
     "lucide-react": "0.487.0",
     "motion": "12.23.24",

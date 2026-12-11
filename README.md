@@ -1,4 +1,39 @@
-# Computer World Frame (CWF) 🌐
+# 船舶工业软件知识开放探索系统（MarineFrame）
+
+MarineFrame 是 `sheji` 分支上的船舶工业软件课程 Demo。左侧平铺「船舶知识」「工业软件」和其他用户公开的地图。打开总图后，从节点详情进入对应案例。系统提供 2D 图谱、关键词搜索、个人地图、JSON 上传及节点知识补充。
+
+使用 Node.js 24，在仓库根目录运行：
+
+```sh
+cd frontend
+npm install
+npm run dev
+```
+
+打开 `http://127.0.0.1:5173`。首次启动会在仓库的 `data/marineframe.sqlite` 自动创建数据库和内置地图。前端与 Express API 共用端口。要运行构建版，执行 `npm run build` 和 `npm start`。
+
+从左栏下载示例 JSON。用账号甲上传并公开地图，再在另一个浏览器会话登录账号乙。在地图中搜索 BOM，打开节点详情并发表补充。甲将地图改回私有后，乙刷新原地址会收到无法访问提示。
+
+在 `frontend` 下执行 `npm test -- --run` 和 `npm run test:server` 检查前端单元测试与双账号业务流程。
+
+### 课程演示数据
+
+在 `frontend` 运行 `npm run seed:demo`，然后刷新页面。6 个虚构账号和课程管理员「贾明昊」的初始演示密码均为 `111`。每个演示账号都有私有地图。
+
+| 用户名 | 地图 | 初始状态 |
+| --- | --- | --- |
+| 林知海 | 船体结构详细设计与 CAD 出图 | 公开 |
+| 陈工艺 | 从 EBOM 到 MBOM：船舶物料与变更 | 公开 |
+| 许远帆 | 分段车间生产执行与 MES | 公开 |
+| 周云舟 | 船模阻力试验与 CAE 对比 | 私有 |
+| 沈舾装 | 舾装管路设计与安装练习 | 私有 |
+| 顾海宁 | 船体板材套料与数控切割练习 | 私有 |
+
+用沈舾装登录后进入「我的地图」，即可演示切换地图可见性。公开演示地图分五层，展开分支时画布显示当前节点和直接子节点，搜索覆盖整张图。在节点详情可发表评论、回复和点赞。管理员可处理公开地图的评论。
+
+地图编排参考资料包括 [IMO 船舶设计与稳性](https://www.imo.org/en/OurWork/Safety/Pages/ShipDesignAndStability-default.aspx)、[IACS 共同结构规范](https://www.iacs.org.uk/resolutions/common-structural-rules/)、[ISA-95 企业与控制系统集成](https://www.isa.org/standards-and-publications/isa-standards/isa-95-standard)、[NIST STEP 文件资源](https://www.nist.gov/services-resources/software/step-file-analyzer-and-viewer)和 [OPC UA ISA-95 信息模型](https://reference.opcfoundation.org/ISA-95/v100/docs/5)。
+
+## CWF 原型资料
 
 > Turn scattered computer terms into a living knowledge map, a personal learning record, and a community-built open source world.
 

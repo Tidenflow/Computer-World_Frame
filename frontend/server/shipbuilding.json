@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "title": "船舶分段建造与工业软件",
+  "nodes": [
+    {
+      "id": "root",
+      "title": "船舶分段建造",
+      "category": "architecture",
+      "description": "将船体划分成可预制的分段，在车间完成结构装配后进行后续合拢。"
+    },
+    {
+      "id": "hull",
+      "title": "船体结构",
+      "parentId": "root",
+      "category": "fundamentals",
+      "description": "从船底、舷侧和甲板等结构区域认识分段的组成。"
+    },
+    {
+      "id": "design",
+      "title": "分段详细设计",
+      "parentId": "root",
+      "category": "technology",
+      "description": "确定分段内结构件的几何、连接和材料，为生产准备提供设计数据。"
+    },
+    {
+      "id": "prep",
+      "title": "生产准备",
+      "parentId": "root",
+      "category": "architecture",
+      "description": "结合结构设计、物料与工艺组织分段制造任务。"
+    },
+    {
+      "id": "assembly",
+      "title": "分段装配",
+      "parentId": "root",
+      "category": "technology",
+      "description": "按工艺顺序定位、装配和焊接零件及组件，形成分段。"
+    },
+    {
+      "id": "plate",
+      "title": "船体板材",
+      "parentId": "hull",
+      "category": "fundamentals",
+      "description": "板材可用于外板、甲板及其他板架结构，按设计选用材质与厚度。"
+    },
+    {
+      "id": "profile",
+      "title": "船体型材",
+      "parentId": "hull",
+      "category": "fundamentals",
+      "description": "型材常用作加强构件，需要结合截面规格与结构布置使用。"
+    },
+    {
+      "id": "cad",
+      "title": "船体 CAD 建模",
+      "parentId": "design",
+      "category": "tooling",
+      "description": "在船舶三维设计软件中建立船体板件与型材模型，记录几何和物料属性。",
+      "deps": [
+        "plate",
+        "profile"
+      ],
+      "aliases": [
+        "CAD",
+        "三维建模"
+      ]
+    },
+    {
+      "id": "bom",
+      "title": "物料清单（BOM）",
+      "parentId": "prep",
+      "category": "architecture",
+      "description": "物料清单描述产品结构、零件规格与数量。设计和制造阶段按各自的业务用途组织清单。",
+      "deps": [
+        "cad"
+      ],
+      "aliases": [
+        "BOM",
+        "材料清单",
+        "用料表"
+      ]
+    },
+    {
+      "id": "ebom",
+      "title": "设计物料清单（EBOM）",
+      "parentId": "bom",
+      "category": "technology",
+      "description": "体现设计定义下的产品组成，主要回答分段由哪些结构件和材料构成。",
+      "deps": [],
+      "aliases": [
+        "EBOM"
+      ]
+    },
+    {
+      "id": "mbom",
+      "title": "制造物料清单（MBOM）",
+      "parentId": "bom",
+      "category": "technology",
+      "description": "按制造和装配需要组织物料，可体现工艺拆分后的组件与用料关系。",
+      "deps": [
+        "ebom"
+      ],
+      "aliases": [
+        "MBOM"
+      ]
+    },
+    {
+      "id": "order",
+      "title": "生产工单",
+      "parentId": "prep",
+      "category": "product",
+      "description": "记录生产任务的对象、计划、数量及相关工艺与用料信息。",
+      "deps": [
+        "mbom"
+      ],
+      "aliases": [
+        "工单",
+        "MES"
+      ]
+    },
+    {
+      "id": "weld",
+      "title": "焊接与检验",
+      "parentId": "assembly",
+      "category": "technology",
+      "description": "按工艺实施定位和焊接，检查尺寸、变形和焊缝质量。",
+      "deps": [
+        "order"
+      ]
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import { motion } from 'motion/react'
+import type { ReactNode } from 'react'
 
 import { Button } from './ui/button'
 import { Badge } from './ui/badge'
@@ -33,6 +34,7 @@ interface DetailPanelProps {
   onToggleLock?: (nodeId: string) => void
   onNavigateToMap?: (mapId: string) => void
   onSelectNode?: (node: Node) => void
+  children?: ReactNode
 }
 
 export const DetailPanel = ({
@@ -43,6 +45,7 @@ export const DetailPanel = ({
   onToggleLock,
   onNavigateToMap,
   onSelectNode,
+  children,
 }: DetailPanelProps) => {
   if (!node) return null
 
@@ -83,7 +86,7 @@ export const DetailPanel = ({
             {node.unlocked ? '已进入你的地图' : '尚未点亮'}
           </div>
         </div>
-        <Button variant="ghost" size="sm" onClick={onClose} className="-mr-2 h-8 w-8 p-0">
+        <Button variant="ghost" size="sm" onClick={onClose} aria-label="关闭节点详情" className="-mr-2 h-8 w-8 p-0">
           <X className="h-4 w-4" />
         </Button>
       </div>
@@ -262,6 +265,7 @@ export const DetailPanel = ({
             </Button>
           </div>
         )}
+        {children}
       </div>
     </motion.aside>
   )

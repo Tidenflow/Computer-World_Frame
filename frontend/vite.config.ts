@@ -17,12 +17,22 @@ function figmaAssetResolver() {
 }
 
 export default defineConfig({
+  publicDir: false,
+  optimizeDeps: {
+    include: ['react', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'motion/react', 'three', '@xenova/transformers'],
+  },
+  server: {
+    fs: {
+      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/server/**', '**/*.sqlite*', '**/*.db*', '**/public/**'],
+    },
+  },
   plugins: [
     figmaAssetResolver(),
     react(),
     tailwindcss(),
   ],
   resolve: {
+    dedupe: ['react', 'react-dom'],
     alias: {
       '@': path.resolve(__dirname, './src'),
     },

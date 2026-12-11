@@ -28,6 +28,7 @@ pnpm-debug.log*
 *.db
 *.sqlite
 *.sqlite3
+/data/
 
 # IDE and OS files
 .DS_Store

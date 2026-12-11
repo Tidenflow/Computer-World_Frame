@@ -1,4 +1,5 @@
 import { Search, Layers, Box, Loader2, CheckCircle2, Map } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import { Input } from './ui/input'
 import { Button } from './ui/button'
@@ -18,6 +19,9 @@ interface HeaderProps {
   isSearching?: boolean
   isModelReady?: boolean
   onSelectSearchResult: (match: SearchMatch) => void
+  account?: ReactNode
+  brand?: [string, string]
+  searchPlaceholder?: string
 }
 
 export const Header = ({
@@ -34,6 +38,9 @@ export const Header = ({
   isSearching = false,
   isModelReady = false,
   onSelectSearchResult,
+  account,
+  brand = ['计算机世界框架', 'Computer World Frame'],
+  searchPlaceholder = '搜索 Docker、网页三件套、AI 画图...',
 }: HeaderProps) => {
   const showResults = searchResults.length > 0 && searchQuery.trim() === searchResultQuery
 
@@ -56,8 +63,8 @@ export const Header = ({
             <Box className="h-4 w-4 text-[#D9FF3F]" />
           </div>
           <div>
-            <div className="font-semibold leading-tight text-[#111827]">计算机世界框架</div>
-            <div className="text-xs leading-tight text-[#64748B]">Computer World Frame</div>
+            <div className="font-semibold leading-tight text-[#111827]">{brand[0]}</div>
+            <div className="text-xs leading-tight text-[#64748B]">{brand[1]}</div>
           </div>
         </div>
         <div className="hidden items-center gap-2 text-sm text-[#64748B] lg:flex">
@@ -102,7 +109,8 @@ export const Header = ({
           )}
           <Input
             type="text"
-            placeholder="搜索 Docker、网页三件套、AI 画图..."
+            aria-label="搜索节点"
+            placeholder={searchPlaceholder}
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             onKeyDown={(e) => {
@@ -196,6 +204,7 @@ export const Header = ({
             </Button>
           </div>
         )}
+        {account}
       </div>
     </header>
   )
